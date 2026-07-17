@@ -1,0 +1,741 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A20000012FB10000005EF774 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = A20000112FB10000005EF774 /* MLX */; };
+		A20000022FB10000005EF774 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = A20000122FB10000005EF774 /* MLXNN */; };
+		A20000032FB10000005EF774 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = A20000132FB10000005EF774 /* MLXLMCommon */; };
+		A20000042FB10000005EF774 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = A20000142FB10000005EF774 /* MLXLLM */; };
+		A20000052FB10000005EF774 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = A20000152FB10000005EF774 /* MLX */; };
+		A20000062FB10000005EF774 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = A20000162FB10000005EF774 /* MLXNN */; };
+		A20000072FB10000005EF774 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = A20000172FB10000005EF774 /* MLXLMCommon */; };
+		A20000082FB10000005EF774 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = A20000182FB10000005EF774 /* MLXLLM */; };
+		A200000A2FB10000005EF774 /* HuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = A200001A2FB10000005EF774 /* HuggingFace */; };
+		A200000B2FB10000005EF774 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = A200001B2FB10000005EF774 /* Tokenizers */; };
+		A200000D2FB10000005EF774 /* HuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = A200001D2FB10000005EF774 /* HuggingFace */; };
+		A200000E2FB10000005EF774 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = A200001E2FB10000005EF774 /* Tokenizers */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9CE45B662FADF54A005EF774 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9CE45B502FADF549005EF774 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9CE45B572FADF549005EF774;
+			remoteInfo = ColonyMac;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		9CE45B582FADF549005EF774 /* ColonyMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ColonyMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9CE45B652FADF54A005EF774 /* ColonySharedTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ColonySharedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000012FADF900005EF774 /* ColonyWorkeriOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ColonyWorkeriOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		9CE45B5A2FADF549005EF774 /* ColonyShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ColonyShared;
+			sourceTree = "<group>";
+		};
+		9CE45B682FADF54A005EF774 /* ColonySharedTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ColonySharedTests;
+			sourceTree = "<group>";
+		};
+		A10000112FADF900005EF774 /* ColonyMac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ColonyMac;
+			sourceTree = "<group>";
+		};
+		A10000122FADF900005EF774 /* ColonyWorkeriOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ColonyWorkeriOS;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9CE45B552FADF549005EF774 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000012FB10000005EF774 /* MLX in Frameworks */,
+				A20000022FB10000005EF774 /* MLXNN in Frameworks */,
+				A20000032FB10000005EF774 /* MLXLMCommon in Frameworks */,
+				A20000042FB10000005EF774 /* MLXLLM in Frameworks */,
+				A200000A2FB10000005EF774 /* HuggingFace in Frameworks */,
+				A200000B2FB10000005EF774 /* Tokenizers in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9CE45B622FADF54A005EF774 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000032FADF900005EF774 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000052FB10000005EF774 /* MLX in Frameworks */,
+				A20000062FB10000005EF774 /* MLXNN in Frameworks */,
+				A20000072FB10000005EF774 /* MLXLMCommon in Frameworks */,
+				A20000082FB10000005EF774 /* MLXLLM in Frameworks */,
+				A200000D2FB10000005EF774 /* HuggingFace in Frameworks */,
+				A200000E2FB10000005EF774 /* Tokenizers in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		9CE45B4F2FADF549005EF774 = {
+			isa = PBXGroup;
+			children = (
+				9CE45B5A2FADF549005EF774 /* ColonyShared */,
+				A10000112FADF900005EF774 /* ColonyMac */,
+				A10000122FADF900005EF774 /* ColonyWorkeriOS */,
+				9CE45B682FADF54A005EF774 /* ColonySharedTests */,
+				9CE45D8C2FAE12BC005EF774 /* Frameworks */,
+				9CE45B592FADF549005EF774 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9CE45B592FADF549005EF774 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9CE45B582FADF549005EF774 /* ColonyMac.app */,
+				A10000012FADF900005EF774 /* ColonyWorkeriOS.app */,
+				9CE45B652FADF54A005EF774 /* ColonySharedTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9CE45D8C2FAE12BC005EF774 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9CE45B572FADF549005EF774 /* ColonyMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9CE45B792FADF54A005EF774 /* Build configuration list for PBXNativeTarget "ColonyMac" */;
+			buildPhases = (
+				9CE45B542FADF549005EF774 /* Sources */,
+				9CE45B552FADF549005EF774 /* Frameworks */,
+				9CE45B562FADF549005EF774 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9CE45B5A2FADF549005EF774 /* ColonyShared */,
+				A10000112FADF900005EF774 /* ColonyMac */,
+			);
+			name = ColonyMac;
+			packageProductDependencies = (
+				A20000112FB10000005EF774 /* MLX */,
+				A20000122FB10000005EF774 /* MLXNN */,
+				A20000132FB10000005EF774 /* MLXLMCommon */,
+				A20000142FB10000005EF774 /* MLXLLM */,
+				A200001A2FB10000005EF774 /* HuggingFace */,
+				A200001B2FB10000005EF774 /* Tokenizers */,
+			);
+			productName = ColonyMac;
+			productReference = 9CE45B582FADF549005EF774 /* ColonyMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9CE45B642FADF54A005EF774 /* ColonySharedTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9CE45B7C2FADF54A005EF774 /* Build configuration list for PBXNativeTarget "ColonySharedTests" */;
+			buildPhases = (
+				9CE45B612FADF54A005EF774 /* Sources */,
+				9CE45B622FADF54A005EF774 /* Frameworks */,
+				9CE45B632FADF54A005EF774 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9CE45B672FADF54A005EF774 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				9CE45B682FADF54A005EF774 /* ColonySharedTests */,
+			);
+			name = ColonySharedTests;
+			packageProductDependencies = (
+			);
+			productName = ColonySharedTests;
+			productReference = 9CE45B652FADF54A005EF774 /* ColonySharedTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A10000052FADF900005EF774 /* ColonyWorkeriOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000102FADF900005EF774 /* Build configuration list for PBXNativeTarget "ColonyWorkeriOS" */;
+			buildPhases = (
+				A10000022FADF900005EF774 /* Sources */,
+				A10000032FADF900005EF774 /* Frameworks */,
+				A10000042FADF900005EF774 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9CE45B5A2FADF549005EF774 /* ColonyShared */,
+				A10000122FADF900005EF774 /* ColonyWorkeriOS */,
+			);
+			name = ColonyWorkeriOS;
+			packageProductDependencies = (
+				A20000152FB10000005EF774 /* MLX */,
+				A20000162FB10000005EF774 /* MLXNN */,
+				A20000172FB10000005EF774 /* MLXLMCommon */,
+				A20000182FB10000005EF774 /* MLXLLM */,
+				A200001D2FB10000005EF774 /* HuggingFace */,
+				A200001E2FB10000005EF774 /* Tokenizers */,
+			);
+			productName = ColonyWorkeriOS;
+			productReference = A10000012FADF900005EF774 /* ColonyWorkeriOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9CE45B502FADF549005EF774 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2640;
+				LastUpgradeCheck = 2640;
+				TargetAttributes = {
+					9CE45B572FADF549005EF774 = {
+						CreatedOnToolsVersion = 26.4;
+					};
+					9CE45B642FADF54A005EF774 = {
+						CreatedOnToolsVersion = 26.4;
+						TestTargetID = 9CE45B572FADF549005EF774;
+					};
+					A10000052FADF900005EF774 = {
+						CreatedOnToolsVersion = 26.4;
+					};
+				};
+			};
+			buildConfigurationList = 9CE45B532FADF549005EF774 /* Build configuration list for PBXProject "Colony" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9CE45B4F2FADF549005EF774;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+				A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */,
+				A20000222FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-huggingface" */,
+				A20000232FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-transformers" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9CE45B592FADF549005EF774 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9CE45B572FADF549005EF774 /* ColonyMac */,
+				A10000052FADF900005EF774 /* ColonyWorkeriOS */,
+				9CE45B642FADF54A005EF774 /* ColonySharedTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9CE45B562FADF549005EF774 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9CE45B632FADF54A005EF774 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000042FADF900005EF774 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9CE45B542FADF549005EF774 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9CE45B612FADF54A005EF774 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000022FADF900005EF774 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9CE45B672FADF54A005EF774 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9CE45B572FADF549005EF774 /* ColonyMac */;
+			targetProxy = 9CE45B662FADF54A005EF774 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		9CE45B772FADF54A005EF774 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		9CE45B782FADF54A005EF774 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		9CE45B7A2FADF54A005EF774 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ColonyMac/Colony.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ColonyMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonyMac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9CE45B7B2FADF54A005EF774 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ColonyMac/Colony.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ColonyMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonyMac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		9CE45B7D2FADF54A005EF774 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonySharedTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ColonyMac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ColonyMac";
+			};
+			name = Debug;
+		};
+		9CE45B7E2FADF54A005EF774 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.3;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonySharedTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ColonyMac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ColonyMac";
+			};
+			name = Release;
+		};
+		A10000082FADF900005EF774 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ColonyWorkeriOS/ColonyWorkeriOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ColonyWorkeriOS-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonyWorkeriOS;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10000092FADF900005EF774 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ColonyWorkeriOS/ColonyWorkeriOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84738VPZMU;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ColonyWorkeriOS-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gustavvy.ColonyWorkeriOS;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		9CE45B532FADF549005EF774 /* Build configuration list for PBXProject "Colony" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9CE45B772FADF54A005EF774 /* Debug */,
+				9CE45B782FADF54A005EF774 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9CE45B792FADF54A005EF774 /* Build configuration list for PBXNativeTarget "ColonyMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9CE45B7A2FADF54A005EF774 /* Debug */,
+				9CE45B7B2FADF54A005EF774 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9CE45B7C2FADF54A005EF774 /* Build configuration list for PBXNativeTarget "ColonySharedTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9CE45B7D2FADF54A005EF774 /* Debug */,
+				9CE45B7E2FADF54A005EF774 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000102FADF900005EF774 /* Build configuration list for PBXNativeTarget "ColonyWorkeriOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000082FADF900005EF774 /* Debug */,
+				A10000092FADF900005EF774 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/dkgv/mlx-swift-lm.git";
+			requirement = {
+				branch = "pipeline-sharding";
+				kind = branch;
+			};
+		};
+		A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.31.3;
+			};
+		};
+		A20000222FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-huggingface" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-huggingface.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.8.1;
+			};
+		};
+		A20000232FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-transformers";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A20000112FB10000005EF774 /* MLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLX;
+		};
+		A20000122FB10000005EF774 /* MLXNN */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLXNN;
+		};
+		A20000132FB10000005EF774 /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+		A20000142FB10000005EF774 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLLM;
+		};
+		A20000152FB10000005EF774 /* MLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLX;
+		};
+		A20000162FB10000005EF774 /* MLXNN */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000212FB10000005EF774 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLXNN;
+		};
+		A20000172FB10000005EF774 /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+		A20000182FB10000005EF774 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9CE45D9D2FB0ED5B005EF774 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLLM;
+		};
+		A200001A2FB10000005EF774 /* HuggingFace */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000222FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-huggingface" */;
+			productName = HuggingFace;
+		};
+		A200001B2FB10000005EF774 /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000232FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
+		};
+		A200001D2FB10000005EF774 /* HuggingFace */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000222FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-huggingface" */;
+			productName = HuggingFace;
+		};
+		A200001E2FB10000005EF774 /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000232FB10000005EF774 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9CE45B502FADF549005EF774 /* Project object */;
+}
