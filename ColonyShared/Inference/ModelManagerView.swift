@@ -110,7 +110,7 @@ struct ModelManagerView: View {
                     displayName: libraryDisplayName(for: modelID),
                     cacheState: state
                 )
-            case .notCached, .checking, .deleting, .failed:
+            case .notCached, .onDemand, .checking, .deleting, .failed:
                 return nil
             }
         }
@@ -127,6 +127,7 @@ struct ModelManagerView: View {
         case .downloading: return 0
         case .partial:     return 1
         case .cached:      return 2
+        case .onDemand:    return 3
         default:           return 3
         }
     }
@@ -288,6 +289,19 @@ struct ModelManagerView: View {
         canDownload: Bool
     ) -> some View {
         switch state {
+        case .onDemand:
+            Button {
+                apply(modelID)
+            } label: {
+                customDownloadButtonLabel(
+                    "Use with workers",
+                    systemImage: "network",
+                    isEnabled: !modelID.isEmpty
+                )
+            }
+            .disabled(modelID.isEmpty)
+            .buttonStyle(.plain)
+            .frame(width: 168, alignment: .trailing)
         case .cached:
             HStack(spacing: 6) {
                 Button {
@@ -459,6 +473,10 @@ struct ModelManagerView: View {
     @ViewBuilder
     private func cacheBadge(_ state: ModelManagerStore.CacheState, modelID: String) -> some View {
         switch state {
+        case .onDemand:
+            Image(systemName: "network")
+                .foregroundStyle(Color.accentColor)
+                .help("Prepared per device when generation starts")
         case .cached:
             HStack(spacing: 6) {
                 Image(systemName: "internaldrive.fill")
@@ -639,6 +657,7 @@ struct ModelManagerView: View {
 final class ModelManagerStore: ObservableObject {
     enum CacheState: Equatable {
         case notCached
+        case onDemand
         case checking
         case partial(progress: Double)
         case cached
@@ -676,6 +695,10 @@ final class ModelManagerStore: ObservableObject {
     func refreshCacheState(for modelID: String) {
         // Preserve in-flight downloads and surfaced failures.
         guard !modelID.isEmpty else { return }
+        if modelID == Qwen36ExpertLayoutAdapter.repository {
+            states[modelID] = .onDemand
+            return
+        }
         if case .downloading = states[modelID] { return }
         if case .deleting = states[modelID] { return }
         if case .checking = states[modelID] { return }
@@ -708,6 +731,10 @@ final class ModelManagerStore: ObservableObject {
 
     func startDownload(_ modelID: String) {
         guard !modelID.isEmpty else { return }
+        if modelID == Qwen36ExpertLayoutAdapter.repository {
+            states[modelID] = .onDemand
+            return
+        }
         if downloadTasks[modelID] != nil { return }
         checkTasks[modelID]?.cancel()
         checkTasks[modelID] = nil
@@ -780,6 +807,29 @@ final class ModelManagerStore: ObservableObject {
     private func verifyCacheState(for modelID: String) {
         if checkTasks[modelID] != nil { return }
 
+        // Fast path: a previously completed download left an expected manifest.
+        // Trust it over Hugging Face so app launch / model picker refresh does
+        // not re-list the remote repo every time.
+        if let expected = SnapshotCache.loadExpectedManifest(repo: modelID, revision: "main") {
+            let snapshotDirectory = SnapshotCache.snapshotDirectory(repo: modelID, revision: "main")
+            let missing = expected.missingFiles(in: snapshotDirectory)
+            if missing.isEmpty {
+                states[modelID] = .cached
+                return
+            }
+            let downloadedBytes = expected.downloadedBytes(in: snapshotDirectory)
+            let totalBytes = expected.totalBytes
+            if downloadedBytes == 0 {
+                states[modelID] = .notCached
+            } else {
+                let fraction = totalBytes > 0
+                    ? min(1.0, max(0.0, Double(downloadedBytes) / Double(totalBytes)))
+                    : 0
+                states[modelID] = .partial(progress: fraction)
+            }
+            return
+        }
+
         let task = Task { [weak self] in
             do {
                 let manifest = try await HuggingFaceDownloader().fetchManifest(
@@ -797,6 +847,7 @@ final class ModelManagerStore: ObservableObject {
                     if case .downloading = self.states[modelID] { return }
                     if case .deleting = self.states[modelID] { return }
                     if missing.isEmpty {
+                        try? SnapshotCache.saveExpectedManifest(manifest)
                         self.states[modelID] = .cached
                     } else if downloadedBytes == 0 {
                         self.states[modelID] = .notCached

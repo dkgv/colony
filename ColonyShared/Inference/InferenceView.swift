@@ -15,7 +15,7 @@ struct InferenceView: View {
     @State private var inputText = ""
     @State private var selectedModelID: String = DistributedModelCatalog.defaultModelID
     @State private var showsInspector = true
-    @State private var pendingDeleteConversation: ChatConversation?
+    @State private var pendingDeleteIDs: Set<ChatConversation.ID> = []
     @FocusState private var isMessageFieldFocused: Bool
 
     private var selectedWorkerIDs: [DeviceID] {
@@ -69,7 +69,6 @@ struct InferenceView: View {
                 }
         }
         .onAppear(perform: setupView)
-        .onChange(of: workerDirectory.discoveredWorkers) { _, _ in pruneStaleWorkers() }
         .onChange(of: selectedModelID) { _, id in
             configurationStore.configuration.selectedModelID = id
             modelManager.refreshCacheState(for: id)
@@ -78,7 +77,6 @@ struct InferenceView: View {
         chatPane
             .navigationTitle("Chat")
             .onAppear(perform: setupView)
-            .onChange(of: workerDirectory.discoveredWorkers) { _, _ in pruneStaleWorkers() }
             .onChange(of: selectedModelID) { _, id in
                 configurationStore.configuration.selectedModelID = id
                 modelManager.refreshCacheState(for: id)
@@ -102,16 +100,16 @@ struct InferenceView: View {
 
     #if os(macOS)
     private var conversationSidebar: some View {
-        List(selection: $chatHistory.selectedConversationID) {
+        List(selection: sidebarSelection) {
             ForEach(chatHistory.conversations) { conversation in
                 ConversationSidebarRow(
                     conversation: conversation,
-                    isSelected: conversation.id == chatHistory.selectedConversationID
+                    isSelected: chatHistory.selectedConversationIDs.contains(conversation.id)
                 )
                 .tag(conversation.id)
                 .contextMenu {
-                    Button("Delete", role: .destructive) {
-                        pendingDeleteConversation = conversation
+                    Button(deleteActionTitle(for: conversation), role: .destructive) {
+                        pendingDeleteIDs = deleteIDs(for: conversation)
                     }
                 }
             }
@@ -128,7 +126,20 @@ struct InferenceView: View {
                 }
                 .help("New chat")
             }
+            if !chatHistory.selectedConversationIDs.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(role: .destructive) {
+                        pendingDeleteIDs = chatHistory.selectedConversationIDs
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .help(chatHistory.selectedConversationIDs.count == 1
+                          ? "Delete conversation"
+                          : "Delete \(chatHistory.selectedConversationIDs.count) conversations")
+                }
+            }
         }
+        .onDeleteCommand(perform: deleteSelectedConversationsIfNeeded)
         .overlay {
             if chatHistory.conversations.isEmpty {
                 ContentUnavailableView(
@@ -140,20 +151,53 @@ struct InferenceView: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .alert(
-            "Delete Conversation?",
-            isPresented: deleteConfirmationPresented,
-            presenting: pendingDeleteConversation
-        ) { conversation in
+            pendingDeleteIDs.count == 1 ? "Delete Conversation?" : "Delete Conversations?",
+            isPresented: deleteConfirmationPresented
+        ) {
             Button("Delete", role: .destructive) {
-                chatHistory.deleteConversation(conversation.id)
-                pendingDeleteConversation = nil
+                chatHistory.deleteConversations(pendingDeleteIDs)
+                pendingDeleteIDs = []
             }
             Button("Cancel", role: .cancel) {
-                pendingDeleteConversation = nil
+                pendingDeleteIDs = []
             }
-        } message: { conversation in
-            Text("This will permanently delete \"\(conversation.title)\".")
+        } message: {
+            Text(deleteConfirmationMessage)
         }
+    }
+
+    private var sidebarSelection: Binding<Set<ChatConversation.ID>> {
+        Binding(
+            get: { chatHistory.selectedConversationIDs },
+            set: { chatHistory.applySidebarSelection($0) }
+        )
+    }
+
+    private func deleteIDs(for conversation: ChatConversation) -> Set<ChatConversation.ID> {
+        if chatHistory.selectedConversationIDs.contains(conversation.id),
+           chatHistory.selectedConversationIDs.count > 1 {
+            return chatHistory.selectedConversationIDs
+        }
+        return [conversation.id]
+    }
+
+    private func deleteActionTitle(for conversation: ChatConversation) -> String {
+        let count = deleteIDs(for: conversation).count
+        return count == 1 ? "Delete" : "Delete \(count) Conversations"
+    }
+
+    private func deleteSelectedConversationsIfNeeded() {
+        guard !chatHistory.selectedConversationIDs.isEmpty else { return }
+        pendingDeleteIDs = chatHistory.selectedConversationIDs
+    }
+
+    private var deleteConfirmationMessage: String {
+        if pendingDeleteIDs.count == 1,
+           let id = pendingDeleteIDs.first,
+           let title = chatHistory.conversations.first(where: { $0.id == id })?.title {
+            return "This will permanently delete \"\(title)\"."
+        }
+        return "This will permanently delete \(pendingDeleteIDs.count) conversations."
     }
 #endif
 
@@ -813,17 +857,21 @@ private var headerBar: some View {
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         guard !selectedModelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        guard modelManager.states[selectedModelID] == .cached else { return false }
+        // `.onDemand` models stream their weights during the run, so they are ready without a full local cache.
+        switch modelManager.states[selectedModelID] {
+        case .cached, .onDemand: break
+        default: return false
+        }
         guard orchestrator.phase == .idle || orchestrator.phase == .error else { return false }
         return true
     }
 
     private var deleteConfirmationPresented: Binding<Bool> {
         Binding(
-            get: { pendingDeleteConversation != nil },
+            get: { !pendingDeleteIDs.isEmpty },
             set: { isPresented in
                 if !isPresented {
-                    pendingDeleteConversation = nil
+                    pendingDeleteIDs = []
                 }
             }
         )
@@ -877,14 +925,7 @@ private var headerBar: some View {
     private func setupView() {
         initModelSelection()
         chatHistory.loadConversationsIfNeeded()
-        pruneStaleWorkers()
         modelManager.refreshCacheState(for: selectedModelID)
-    }
-
-    private func pruneStaleWorkers() {
-        configurationStore.configuration.selectedWorkerIDs = selectedWorkerIDs.filter { id in
-            workerDirectory.discoveredWorkers.contains { $0.id == id }
-        }
     }
 
     private func loadingStateFor(_ turn: ChatTurn) -> ChatLoadingState? {
@@ -941,7 +982,8 @@ struct ChatLoadingState {
 @MainActor
 final class ChatHistoryStore: ObservableObject {
     @Published private(set) var conversations: [ChatConversation] = []
-    @Published var selectedConversationID: ChatConversation.ID?
+    @Published var selectedConversationIDs: Set<ChatConversation.ID> = []
+    @Published private(set) var selectedConversationID: ChatConversation.ID?
     @Published private(set) var activeGenerationConversationID: ChatConversation.ID?
 
     nonisolated private static let conversationsStorageKey = "colony.chat.conversations.v1"
@@ -966,6 +1008,21 @@ final class ChatHistoryStore: ObservableObject {
         return conversations[index]
     }
 
+    func applySidebarSelection(_ ids: Set<ChatConversation.ID>) {
+        selectedConversationIDs = ids
+        reconcileFocusedConversation()
+    }
+
+    func selectConversation(_ id: ChatConversation.ID?) {
+        if let id {
+            selectedConversationIDs = [id]
+            selectedConversationID = id
+        } else {
+            selectedConversationIDs = []
+            selectedConversationID = nil
+        }
+    }
+
     @discardableResult
     func beginUserTurn(userMessage: String) -> ChatConversation.ID {
         let conversationID = ensureConversationForSending(firstMessage: userMessage)
@@ -983,7 +1040,7 @@ final class ChatHistoryStore: ObservableObject {
 
         let conversation = ChatConversation(title: title(for: userMessage))
         conversations.insert(conversation, at: 0)
-        selectedConversationID = conversation.id
+        selectConversation(conversation.id)
         appendTurn(ChatTurn(userMessage: userMessage), to: conversation.id)
         activeGenerationConversationID = conversation.id
         persistConversations()
@@ -1007,7 +1064,7 @@ final class ChatHistoryStore: ObservableObject {
         conversation.turns[0].isStreaming = true
         conversation.turns[0].error = nil
         conversations.insert(conversation, at: 0)
-        selectedConversationID = conversation.id
+        selectConversation(conversation.id)
         activeGenerationConversationID = conversation.id
         persistConversations()
         return conversation.id
@@ -1053,16 +1110,25 @@ final class ChatHistoryStore: ObservableObject {
     }
 
     func startNewConversation() {
-        selectedConversationID = nil
+        selectConversation(nil)
     }
 
     func deleteConversation(_ id: ChatConversation.ID) {
-        conversations.removeAll { $0.id == id }
-        if selectedConversationID == id {
-            selectedConversationID = conversations.first?.id
+        deleteConversations([id])
+    }
+
+    func deleteConversations(_ ids: Set<ChatConversation.ID>) {
+        guard !ids.isEmpty else { return }
+        conversations.removeAll { ids.contains($0.id) }
+        if let activeGenerationConversationID, ids.contains(activeGenerationConversationID) {
+            self.activeGenerationConversationID = nil
         }
-        if activeGenerationConversationID == id {
-            activeGenerationConversationID = nil
+        selectedConversationIDs.subtract(ids)
+        let validIDs = Set(conversations.map(\.id))
+        selectedConversationIDs = selectedConversationIDs.intersection(validIDs)
+        reconcileFocusedConversation()
+        if selectedConversationIDs.isEmpty, let fallback = conversations.first?.id {
+            selectConversation(fallback)
         }
         persistConversations()
     }
@@ -1083,7 +1149,7 @@ final class ChatHistoryStore: ObservableObject {
         if conversations.count != sorted.count {
             persistConversations()
         }
-        selectedConversationID = nil
+        selectConversation(nil)
     }
 
     private func deduplicatedRecentAPIRetries(_ stored: [ChatConversation]) -> [ChatConversation] {
@@ -1124,8 +1190,20 @@ final class ChatHistoryStore: ObservableObject {
 
         let conversation = ChatConversation(title: title(for: firstMessage))
         conversations.insert(conversation, at: 0)
-        selectedConversationID = conversation.id
+        selectConversation(conversation.id)
         return conversation.id
+    }
+
+    private func reconcileFocusedConversation() {
+        if selectedConversationIDs.isEmpty {
+            selectedConversationID = nil
+        } else if selectedConversationIDs.count == 1 {
+            selectedConversationID = selectedConversationIDs.first
+        } else if let selectedConversationID, selectedConversationIDs.contains(selectedConversationID) {
+            return
+        } else {
+            selectedConversationID = selectedConversationIDs.first
+        }
     }
 
     private func appendTurn(_ turn: ChatTurn, to id: ChatConversation.ID) {
@@ -1470,7 +1548,7 @@ private struct ModelSelectorButton: View {
 
     private var statusColor: Color {
         switch store.states[selectedModelID] {
-        case .cached:
+        case .cached, .onDemand:
             return .green
         case .checking:
             return .secondary
