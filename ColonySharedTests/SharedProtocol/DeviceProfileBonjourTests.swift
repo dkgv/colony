@@ -19,7 +19,11 @@ struct DeviceProfileBonjourTests {
             thermalScore: 1,
             batteryScore: 0.9,
             thermalState: .fair,
-            batteryLevel: 0.42
+            batteryLevel: 0.42,
+            availableStorageBytes: 123_456,
+            localReadBytesPerSecond: 789_000,
+            expertStreamingProtocolVersion: 1,
+            supportsSparseFiles: true
         )
         let service = NetService(
             domain: DeviceProfileBonjour.serviceDomain,
@@ -40,6 +44,10 @@ struct DeviceProfileBonjourTests {
         #expect(decoded.usableMemoryBytes == profile.usableMemoryBytes)
         #expect(decoded.thermalState == profile.thermalState)
         #expect(decoded.batteryLevel == profile.batteryLevel)
+        #expect(decoded.availableStorageBytes == profile.availableStorageBytes)
+        #expect(decoded.localReadBytesPerSecond == profile.localReadBytesPerSecond)
+        #expect(decoded.expertStreamingProtocolVersion == 1)
+        #expect(decoded.supportsSparseFiles == true)
     }
 
     @Test func decodesLegacyTXTRecordWithoutOptionalHealthReadings() throws {

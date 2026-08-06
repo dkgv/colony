@@ -1,6 +1,6 @@
 import Foundation
 
-struct DeviceID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+nonisolated struct DeviceID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
     let rawValue: String
 
     init(rawValue: String) {
@@ -16,7 +16,7 @@ struct DeviceID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConv
     }
 }
 
-struct SessionID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+nonisolated struct SessionID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
     let rawValue: String
 
     init(rawValue: String) {
@@ -32,18 +32,18 @@ struct SessionID: RawRepresentable, Codable, Hashable, Sendable, CustomStringCon
     }
 }
 
-enum DevicePlatform: String, Codable, Sendable {
+nonisolated enum DevicePlatform: String, Codable, Sendable {
     case macOS
     case iOS
     case unknown
 }
 
-enum WorkerRole: String, Codable, Sendable {
+nonisolated enum WorkerRole: String, Codable, Sendable {
     case coordinator
     case worker
 }
 
-enum DeviceThermalState: String, Codable, Hashable, Sendable {
+nonisolated enum DeviceThermalState: String, Codable, Hashable, Sendable {
     case nominal
     case fair
     case serious
@@ -81,7 +81,7 @@ enum DeviceThermalState: String, Codable, Hashable, Sendable {
     }
 }
 
-struct DeviceProfile: Codable, Hashable, Sendable {
+nonisolated struct DeviceProfile: Codable, Hashable, Sendable {
     var id: DeviceID
     var displayName: String
     var platform: DevicePlatform
@@ -97,6 +97,10 @@ struct DeviceProfile: Codable, Hashable, Sendable {
     var batteryScore: Double
     var thermalState: DeviceThermalState? = nil
     var batteryLevel: Double? = nil
+    var availableStorageBytes: UInt64? = nil
+    var localReadBytesPerSecond: UInt64? = nil
+    var expertStreamingProtocolVersion: Int? = nil
+    var supportsSparseFiles: Bool? = nil
 
     var isEligibleForInference: Bool {
         mlxAvailable && usableMemoryBytes > 0 && computeScore > 0 && thermalScore > 0
@@ -112,7 +116,7 @@ struct DeviceProfile: Codable, Hashable, Sendable {
     }
 }
 
-enum BatterySystemImage {
+nonisolated enum BatterySystemImage {
     static func name(for level: Double?) -> String {
         guard let level else {
             return "battery.0"
@@ -133,7 +137,7 @@ enum BatterySystemImage {
     }
 }
 
-struct NetworkLinkProfile: Codable, Hashable, Sendable {
+nonisolated struct NetworkLinkProfile: Codable, Hashable, Sendable {
     var source: DeviceID
     var target: DeviceID
     var latencyMilliseconds: Double
@@ -141,37 +145,47 @@ struct NetworkLinkProfile: Codable, Hashable, Sendable {
     var isPreferred: Bool
 }
 
-struct ModelProfile: Codable, Hashable, Sendable {
+nonisolated struct ModelProfile: Codable, Hashable, Sendable {
     var id: String
     var layerCount: Int
     var estimatedWeightBytes: UInt64
     var hiddenSize: Int
+    var streaming: StreamingModelPlanningProfile? = nil
 }
 
-enum ExecutionMode: String, Codable, Sendable {
+nonisolated enum ExecutionMode: String, Codable, Sendable {
     case singleDevice
     case pipeline
 }
 
-struct LayerRange: Codable, Hashable, Sendable {
+nonisolated struct LayerRange: Codable, Hashable, Sendable {
     var start: Int
     var endExclusive: Int
 
     var count: Int {
         max(0, endExclusive - start)
     }
+
+    var asRange: Range<Int> {
+        start ..< max(start, endExclusive)
+    }
 }
 
-struct ShardPlan: Codable, Hashable, Sendable {
+nonisolated struct ShardPlan: Codable, Hashable, Sendable {
     var rank: Int
     var deviceID: DeviceID
     var layers: LayerRange
+    var stagedWeightBytes: UInt64? = nil
+    var residentMemoryBytes: UInt64? = nil
+    var expertCacheBudgetBytes: UInt64? = nil
 }
 
-struct ExecutionPlan: Codable, Hashable, Sendable {
+nonisolated struct ExecutionPlan: Codable, Hashable, Sendable {
     var modelID: String
     var mode: ExecutionMode
     var shards: [ShardPlan]
     var prefillShardRanks: [Int]
     var decodeShardRanks: [Int]
+    var checkpointRevision: String? = nil
+    var streamingProtocolVersion: Int? = nil
 }

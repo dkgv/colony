@@ -1,20 +1,23 @@
 import Foundation
 #if os(iOS)
 import UIKit
+import os
 #elseif os(macOS)
 import IOKit.ps
 #endif
 
 struct LocalDeviceProfiler {
     private static let deviceIDKey = "colony.deviceID"
+    private static var cachedReadBytesPerSecond: UInt64?
+    private static var hasBenchmarkedStorage = false
 
     func makeProfile(controlPort: UInt16, dataPort: UInt16, fileServerPort: UInt16 = 8789) -> DeviceProfile {
         let processInfo = ProcessInfo.processInfo
-        let physicalMemory = processInfo.physicalMemory
-        let usableMemory = UInt64(Double(physicalMemory) * 0.6)
+        let usableMemory = Self.usableMemoryBytes(processInfo)
         let processorCount = max(1, processInfo.activeProcessorCount)
         let thermalState = currentThermalState(processInfo.thermalState)
         let batteryLevel = currentBatteryLevel()
+        let storage = localStorageProfile()
 
         return DeviceProfile(
             id: stableDeviceID(),
@@ -31,8 +34,78 @@ struct LocalDeviceProfiler {
             thermalScore: thermalScore(processInfo.thermalState),
             batteryScore: batteryLevel ?? 1,
             thermalState: thermalState,
-            batteryLevel: batteryLevel
+            batteryLevel: batteryLevel,
+            availableStorageBytes: storage.availableBytes,
+            localReadBytesPerSecond: storage.readBytesPerSecond,
+            expertStreamingProtocolVersion: 1,
+            supportsSparseFiles: true
         )
+    }
+
+    /// How much memory this device may plan to spend on a shard.
+    ///
+    /// On iOS the ceiling is jetsam's, not the machine's: an app is killed at a
+    /// per-process limit well below physical RAM, and `os_proc_available_memory`
+    /// is the only thing that reports it — it already accounts for the
+    /// increased-memory-limit entitlement and for whatever the process has
+    /// spent so far. Sizing a shard off `physicalMemory` instead is how a
+    /// tablet accepts a plan it cannot survive.
+    static func usableMemoryBytes(_ processInfo: ProcessInfo) -> UInt64 {
+        #if os(iOS)
+        let available = UInt64(max(0, os_proc_available_memory()))
+        // A little is already spent by the time this runs; the headroom the
+        // shard may claim is what is left, less a margin for the runtime's own
+        // allocations outside the weights.
+        let headroom = UInt64(Double(available) * 0.8)
+        // A zero reading means the platform declined to answer (it returns 0
+        // for unentitled or non-app processes); fall back rather than plan a
+        // zero-byte shard.
+        return headroom > 0 ? headroom : UInt64(Double(processInfo.physicalMemory) * 0.5)
+        #else
+        return UInt64(Double(processInfo.physicalMemory) * 0.6)
+        #endif
+    }
+
+    private func localStorageProfile() -> (availableBytes: UInt64?, readBytesPerSecond: UInt64?) {
+        guard let cacheDirectory = FileManager.default.urls(
+            for: .cachesDirectory,
+            in: .userDomainMask
+        ).first else {
+            return (nil, nil)
+        }
+        let available = try? cacheDirectory.resourceValues(
+            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+        ).volumeAvailableCapacityForImportantUsage.map(UInt64.init)
+        if Self.hasBenchmarkedStorage {
+            return (available, Self.cachedReadBytesPerSecond)
+        }
+        Self.hasBenchmarkedStorage = true
+
+        let benchmarkURL = cacheDirectory.appendingPathComponent(
+            "colony-storage-benchmark-\(UUID().uuidString).bin"
+        )
+        let sample = Data(repeating: 0xA5, count: 8 * 1024 * 1024)
+        do {
+            try sample.write(to: benchmarkURL, options: .atomic)
+            defer { try? FileManager.default.removeItem(at: benchmarkURL) }
+
+            let handle = try FileHandle(forReadingFrom: benchmarkURL)
+            defer { try? handle.close() }
+            _ = fcntl(handle.fileDescriptor, F_NOCACHE, 1)
+            let started = ContinuousClock.now
+            var bytesRead = 0
+            while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+                bytesRead += chunk.count
+            }
+            let elapsed = started.duration(to: .now)
+            let seconds = max(0.000_001, Double(elapsed.components.seconds)
+                + Double(elapsed.components.attoseconds) / 1e18)
+            let readBytesPerSecond = UInt64(Double(bytesRead) / seconds)
+            Self.cachedReadBytesPerSecond = readBytesPerSecond
+            return (available, readBytesPerSecond)
+        } catch {
+            return (available, nil)
+        }
     }
 
     private func stableDeviceID() -> DeviceID {

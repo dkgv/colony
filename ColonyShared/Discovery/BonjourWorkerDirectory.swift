@@ -19,6 +19,7 @@ final class BonjourWorkerDirectory: NSObject, ObservableObject {
     private var browser: NetServiceBrowser?
     private var resolvingServices: [NetService] = []
     private var resolvedServices: [String: NetService] = [:]
+    private var servicePresenceCounts: [String: Int] = [:]
     private var profileRefreshTimer: Timer?
 
     init(
@@ -57,6 +58,7 @@ final class BonjourWorkerDirectory: NSObject, ObservableObject {
         resolvingServices.forEach { $0.stop() }
         resolvingServices.removeAll()
         resolvedServices.removeAll()
+        servicePresenceCounts.removeAll()
         discoveredServiceNames.removeAll()
         unresolvedServiceNames.removeAll()
         lastResolvedServiceName = nil
@@ -199,6 +201,7 @@ extension BonjourWorkerDirectory: NetServiceBrowserDelegate {
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
         let name = service.name
         Task { @MainActor in
+            servicePresenceCounts[name, default: 0] += 1
             if !discoveredServiceNames.contains(name) {
                 discoveredServiceNames.append(name)
                 discoveredServiceNames.sort()
@@ -220,6 +223,12 @@ extension BonjourWorkerDirectory: NetServiceBrowserDelegate {
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
         let name = service.name
         Task { @MainActor in
+            let remaining = max(0, servicePresenceCounts[name, default: 1] - 1)
+            if remaining > 0 {
+                servicePresenceCounts[name] = remaining
+                return
+            }
+            servicePresenceCounts.removeValue(forKey: name)
             discoveredServiceNames.removeAll { $0 == name }
             unresolvedServiceNames.removeAll { $0 == name }
             resolvedServices[name]?.stopMonitoring()

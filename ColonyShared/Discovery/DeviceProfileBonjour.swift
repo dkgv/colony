@@ -19,8 +19,16 @@ enum DeviceProfileBonjour {
             "mem": Data(String(profile.usableMemoryBytes).utf8),
             "compute": Data(String(profile.computeScore).utf8),
             "thermal": Data(String(profile.thermalScore).utf8),
-            "battery": Data(String(profile.batteryScore).utf8)
+            "battery": Data(String(profile.batteryScore).utf8),
+            "streamproto": Data(String(profile.expertStreamingProtocolVersion ?? 0).utf8),
+            "sparse": Data(profile.supportsSparseFiles == true ? "1".utf8 : "0".utf8)
         ]
+        if let availableStorageBytes = profile.availableStorageBytes {
+            fields["storage"] = Data(String(availableStorageBytes).utf8)
+        }
+        if let localReadBytesPerSecond = profile.localReadBytesPerSecond {
+            fields["readbps"] = Data(String(localReadBytesPerSecond).utf8)
+        }
         if let thermalState = profile.thermalState {
             fields["thermalState"] = Data(thermalState.rawValue.utf8)
         }
@@ -83,7 +91,11 @@ enum DeviceProfileBonjour {
             thermalScore: thermalScore,
             batteryScore: batteryScore,
             thermalState: thermalState,
-            batteryLevel: batteryLevel
+            batteryLevel: batteryLevel,
+            availableStorageBytes: fields["storage"].flatMap(UInt64.init),
+            localReadBytesPerSecond: fields["readbps"].flatMap(UInt64.init),
+            expertStreamingProtocolVersion: fields["streamproto"].flatMap(Int.init),
+            supportsSparseFiles: fields["sparse"].map { $0 == "1" }
         )
     }
 
