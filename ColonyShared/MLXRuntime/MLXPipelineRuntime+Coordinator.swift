@@ -156,14 +156,15 @@ extension MLXPipelineRuntime {
         // then immediately shipped to the tail-stage worker, so the tail can start its
         // own forward pass on chunk N while we compute chunk N+1. Overlap roughly halves
         // total prefill time when both sides have similar per-chunk compute cost.
-        let prefillChunkSize = 1024
+        let prefillChunkSize =
+            loadedModelID == Qwen36ExpertLayoutAdapter.repository ? 32 : 1024
         let prefillStart = Date()
         var chunksSent = 0
         for chunkStart in stride(from: 0, to: tokenIDs.count, by: prefillChunkSize) {
             let chunkEnd = min(chunkStart + prefillChunkSize, tokenIDs.count)
             let isLast = chunkEnd == tokenIDs.count
             let chunkIDs = Array(tokenIDs[chunkStart..<chunkEnd])
-            let chunkHidden = runCoordinatorBlocks(
+            let chunkHidden = try await runCoordinatorBlocks(
                 inputIDs: chunkIDs,
                 components: components,
                 caches: &caches,
@@ -238,7 +239,7 @@ extension MLXPipelineRuntime {
                 tokenCount: 1
             ).start()
             let tComputeStart = Date()
-            hidden = runCoordinatorBlocks(
+            hidden = try await runCoordinatorBlocks(
                 inputIDs: [nextToken],
                 components: components,
                 caches: &caches,
@@ -324,12 +325,12 @@ extension MLXPipelineRuntime {
         components: CoordinatorComponents,
         caches: inout [(any KVCache)?],
         isPrefill: Bool
-    ) -> MLXArray {
+    ) async throws -> MLXArray {
         let ids = MLXArray(inputIDs.map { Int32($0) }).expandedDimensions(axis: 0)
         let mask: MLXFast.ScaledDotProductAttentionMaskMode = isPrefill ? .causal : .none
         var x = components.embed(ids)
         for (i, block) in components.blocks.enumerated() {
-            x = block(x, mask: mask, cache: caches[i])
+            x = try await block(x, mask: mask, cache: caches[i])
         }
         return x
     }

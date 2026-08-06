@@ -26,6 +26,15 @@ final class MLXPipelineRuntime: @unchecked Sendable {
     var loadedModelID: String?
     var shard: ShardMetadata?
     var benchmarkRecorder: (any BenchmarkRecording)?
+    private let memoryPressureController = RuntimeMemoryPressureController()
+
+    init() {
+        memoryPressureController.start()
+    }
+
+    deinit {
+        memoryPressureController.stop()
+    }
 
     func setBenchmarkRecorder(_ recorder: (any BenchmarkRecording)?) {
         benchmarkRecorder = recorder

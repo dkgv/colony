@@ -1,10 +1,16 @@
 import Foundation
 
-struct ModelDistributedCompatibility: Sendable {
+nonisolated struct ModelDistributedCompatibility: Sendable {
     enum ArchitectureSupport: Sendable {
         case candidate
         case unsupported(reason: String)
         case unknown(reason: String)
+    }
+
+    enum ExpertStreamingSupport: Sendable, Equatable {
+        case notRequired
+        case certified(revision: String)
+        case unsupported(reason: String)
     }
 
     var modelID: String
@@ -12,6 +18,7 @@ struct ModelDistributedCompatibility: Sendable {
     var architectureSupport: ArchitectureSupport
     var adaptersAvailable: Bool
     var referenceForkHasAdapter: Bool
+    var expertStreamingSupport: ExpertStreamingSupport = .notRequired
 
     var canRunDistributed: Bool {
         if case .candidate = architectureSupport {
@@ -33,9 +40,16 @@ struct ModelDistributedCompatibility: Sendable {
             return reason
         }
     }
+
+    var canStreamExperts: Bool {
+        if case .certified = expertStreamingSupport {
+            return true
+        }
+        return false
+    }
 }
 
-struct ModelConfigMetadata: Decodable, Sendable {
+nonisolated struct ModelConfigMetadata: Decodable, Sendable {
     var modelType: String?
     var topLevelModelType: String?
     var textModelType: String?
@@ -118,7 +132,10 @@ enum ModelDistributedCompatibilityResolver {
                 metadata: nil,
                 architectureSupport: .unknown(reason: "Could not read model metadata: \(error.localizedDescription)"),
                 adaptersAvailable: false,
-                referenceForkHasAdapter: false
+                referenceForkHasAdapter: false,
+                expertStreamingSupport: .unsupported(
+                    reason: "Checkpoint metadata could not be loaded."
+                )
             )
         }
     }
@@ -136,8 +153,30 @@ enum ModelDistributedCompatibilityResolver {
             metadata: metadata,
             architectureSupport: support,
             adaptersAvailable: DistributedModelAdapterRegistry.hasAdapter(for: adapterModelType),
-            referenceForkHasAdapter: DistributedModelAdapterRegistry.referenceForkHasAdapter(for: adapterModelType)
+            referenceForkHasAdapter: DistributedModelAdapterRegistry.referenceForkHasAdapter(for: adapterModelType),
+            expertStreamingSupport: expertStreamingSupport(
+                modelID: modelID,
+                metadata: metadata
+            )
         )
+    }
+
+    private static func expertStreamingSupport(
+        modelID: String,
+        metadata: ModelConfigMetadata
+    ) -> ModelDistributedCompatibility.ExpertStreamingSupport {
+        if modelID == Qwen36ExpertLayoutAdapter.repository {
+            guard normalize(modelType: metadata.modelType) == "qwen3_5_moe" else {
+                return .unsupported(reason: "The Qwen3.6 checkpoint architecture does not match its certified profile.")
+            }
+            return .certified(revision: Qwen36ExpertLayoutAdapter.revision)
+        }
+        if metadata.hasMixtureOfExpertsConfig {
+            return .unsupported(
+                reason: "This mixture-of-experts checkpoint has no streaming layout adapter."
+            )
+        }
+        return .notRequired
     }
 
     static func normalize(modelType: String?) -> String? {

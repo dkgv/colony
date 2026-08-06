@@ -67,7 +67,7 @@ func isEOS(token: Int, tokenizer: any MLXLMCommon.Tokenizer) -> Bool {
     if let eos = tokenizer.eosTokenId, token == eos { return true }
     if let tokenText = tokenizer.convertIdToToken(token) {
         switch tokenText {
-        case "<|eot_id|>", "<|end_of_text|>", "<|endoftext|>":
+        case "<|eot_id|>", "<|end_of_text|>", "<|endoftext|>", "<|im_end|>":
             return true
         default:
             break

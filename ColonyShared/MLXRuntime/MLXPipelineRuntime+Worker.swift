@@ -22,7 +22,7 @@ extension MLXPipelineRuntime {
             model: ctx.model, start: shard.startLayer, end: shard.endLayer
         ) else { throw MLXRuntimeError.unsupportedModelFamily }
 
-        var caches = makeLayerCaches(for: ctx.model, start: shard.startLayer, end: shard.endLayer)
+        let caches = makeLayerCaches(for: ctx.model, start: shard.startLayer, end: shard.endLayer)
         var stepCount = 0
 
         while true {
@@ -53,7 +53,7 @@ extension MLXPipelineRuntime {
                     let chunkEnd = min(chunkStart + internalChunkSize, totalSeq)
                     var chunkH = inputHidden[0..., chunkStart..<chunkEnd, 0...]
                     for (i, block) in components.blocks.enumerated() {
-                        chunkH = block(chunkH, mask: mask, cache: caches[i])
+                        chunkH = try await block(chunkH, mask: mask, cache: caches[i])
                     }
                     eval(chunkH)
                     pieces.append(chunkH)
@@ -61,7 +61,7 @@ extension MLXPipelineRuntime {
                 h = MLX.concatenated(pieces, axis: 1)
             } else {
                 for (i, block) in components.blocks.enumerated() {
-                    h = block(h, mask: mask, cache: caches[i])
+                    h = try await block(h, mask: mask, cache: caches[i])
                 }
             }
             eval(h)
@@ -100,7 +100,7 @@ extension MLXPipelineRuntime {
         print("[Tail] runAsTailWorker entered (rank=\(shard.deviceRank)/\(shard.worldSize) layers=[\(shard.startLayer)..\(shard.endLayer)))")
         fflush(stdout)
 
-        var caches = makeLayerCaches(for: ctx.model, start: shard.startLayer, end: shard.endLayer)
+        let caches = makeLayerCaches(for: ctx.model, start: shard.startLayer, end: shard.endLayer)
         var stepCount = 0
 
         // Decode-step timing windows.
@@ -139,7 +139,7 @@ extension MLXPipelineRuntime {
             // emit yet). For the final chunk (and decode), we produce a next token.
             if isPrefillChunk && !isFinalPrefillChunk {
                 for (i, block) in components.blocks.enumerated() {
-                    h = block(h, mask: mask, cache: caches[i])
+                    h = try await block(h, mask: mask, cache: caches[i])
                 }
                 eval(h)
                 let tComputeEnd = Date()
@@ -171,7 +171,7 @@ extension MLXPipelineRuntime {
                     let chunkEnd = min(chunkStart + internalChunkSize, totalSeq)
                     var chunkH = inputHidden[0..., chunkStart..<chunkEnd, 0...]
                     for (i, block) in components.blocks.enumerated() {
-                        chunkH = block(chunkH, mask: mask, cache: caches[i])
+                        chunkH = try await block(chunkH, mask: mask, cache: caches[i])
                     }
                     eval(chunkH)
                     lastChunkOut = chunkH
@@ -179,7 +179,7 @@ extension MLXPipelineRuntime {
                 h = lastChunkOut
             } else {
                 for (i, block) in components.blocks.enumerated() {
-                    h = block(h, mask: mask, cache: caches[i])
+                    h = try await block(h, mask: mask, cache: caches[i])
                 }
             }
 

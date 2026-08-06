@@ -50,18 +50,30 @@ enum DistributedModelAdapterRegistry {
 // model-specific subclasses or a future fork that exposes those arrays publicly.
 struct Block {
     let module: Module
-    private let _call: (MLXArray, MLXFast.ScaledDotProductAttentionMaskMode, (any KVCache)?) -> MLXArray
+    private let _call: (
+        MLXArray,
+        MLXFast.ScaledDotProductAttentionMaskMode,
+        (any KVCache)?
+    ) async throws -> MLXArray
 
     init(
         module: Module,
-        _ call: @escaping (MLXArray, MLXFast.ScaledDotProductAttentionMaskMode, (any KVCache)?) -> MLXArray
+        _ call: @escaping (
+            MLXArray,
+            MLXFast.ScaledDotProductAttentionMaskMode,
+            (any KVCache)?
+        ) async throws -> MLXArray
     ) {
         self.module = module
         self._call = call
     }
 
-    func callAsFunction(_ x: MLXArray, mask: MLXFast.ScaledDotProductAttentionMaskMode, cache: (any KVCache)?) -> MLXArray {
-        _call(x, mask, cache)
+    func callAsFunction(
+        _ x: MLXArray,
+        mask: MLXFast.ScaledDotProductAttentionMaskMode,
+        cache: (any KVCache)?
+    ) async throws -> MLXArray {
+        try await _call(x, mask, cache)
     }
 }
 

@@ -99,6 +99,28 @@ struct ModelDistributedCompatibilityTests {
         #expect(compatibility.issue == "Mixture-of-experts models are not implemented in the pipeline protocol.")
     }
 
+    @Test func pinnedQwen36CheckpointHasCertifiedExpertStreaming() throws {
+        let metadata = try decodeMetadata("""
+        {
+          "model_type": "qwen3_5_moe",
+          "architectures": ["Qwen3_5MoeForCausalLM"],
+          "num_experts": 256,
+          "num_hidden_layers": 40
+        }
+        """)
+
+        let compatibility = ModelDistributedCompatibilityResolver.evaluate(
+            modelID: Qwen36ExpertLayoutAdapter.repository,
+            metadata: metadata
+        )
+
+        #expect(compatibility.canRunDistributed)
+        #expect(compatibility.canStreamExperts)
+        #expect(compatibility.expertStreamingSupport == .certified(
+            revision: Qwen36ExpertLayoutAdapter.revision
+        ))
+    }
+
     private func decodeMetadata(_ json: String) throws -> ModelConfigMetadata {
         try JSONDecoder().decode(ModelConfigMetadata.self, from: Data(json.utf8))
     }
