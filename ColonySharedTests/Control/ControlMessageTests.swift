@@ -97,4 +97,54 @@ struct ControlMessageTests {
         #expect(payload.manifest == manifest)
         #expect(payload.allowHuggingFaceFallback == false)
     }
+
+    @Test func loadShardExpertStreamingPlanRoundTrips() throws {
+        let adapter = Qwen36ExpertLayoutAdapter()
+        let plan = ExecutionPlan(
+            modelID: Qwen36ExpertLayoutAdapter.repository,
+            mode: .pipeline,
+            shards: [
+                ShardPlan(
+                    rank: 0,
+                    deviceID: DeviceID("mac"),
+                    layers: LayerRange(start: 0, endExclusive: 20),
+                    stagedWeightBytes: 10_000,
+                    residentMemoryBytes: 2_000,
+                    expertCacheBudgetBytes: 3_000
+                ),
+                ShardPlan(
+                    rank: 1,
+                    deviceID: DeviceID("ipad"),
+                    layers: LayerRange(start: 20, endExclusive: 40),
+                    stagedWeightBytes: 11_000,
+                    residentMemoryBytes: 2_100,
+                    expertCacheBudgetBytes: 2_500
+                ),
+            ],
+            prefillShardRanks: [0, 1],
+            decodeShardRanks: [0, 1],
+            checkpointRevision: Qwen36ExpertLayoutAdapter.revision,
+            streamingProtocolVersion: adapter.executionProfile.planning.protocolVersion
+        )
+        let command: ControlCommand = .loadShard(.init(
+            modelID: Qwen36ExpertLayoutAdapter.repository,
+            layerStart: 20,
+            layerEnd: 40,
+            rank: 1,
+            worldSize: 2,
+            revision: Qwen36ExpertLayoutAdapter.revision,
+            expertStreaming: true,
+            executionPlan: plan
+        ))
+
+        let line = try command.toLine()
+        let decoded = try JSONDecoder().decode(ControlCommand.self, from: line)
+        guard case .loadShard(let payload) = decoded else {
+            Issue.record("expected loadShard, got \(decoded)")
+            return
+        }
+
+        #expect(payload.expertStreaming == true)
+        #expect(payload.executionPlan == plan)
+    }
 }

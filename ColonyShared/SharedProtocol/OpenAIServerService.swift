@@ -128,11 +128,21 @@ final class OpenAIServerService: ObservableObject {
 
         let configuration = configurationStore.configuration
         let effectiveMaxTokens = maxTokens ?? configuration.maxTokens
+        let discoveredSummary = workerDirectory.discoveredWorkers.map {
+            "\($0.id.rawValue):eligible=\($0.isEligibleForInference):host=\($0.host)"
+        }.joined(separator: ",")
+        print(
+            "[OpenAI:\(reqID)] discovery selected=\(configuration.selectedWorkerIDs.map(\.rawValue)) "
+                + "discovered=[\(discoveredSummary)]"
+        )
         let workers = configuration.selectedWorkerProfiles(
             from: workerDirectory.discoveredWorkers,
             onlyEligible: true
         )
-        print("[OpenAI:\(reqID)] runGeneration calling orchestrator.generate (workers=\(workers.count), effectiveMaxTokens=\(effectiveMaxTokens))")
+        print(
+            "[OpenAI:\(reqID)] runGeneration calling orchestrator.generate "
+                + "(workers=\(workers.count), effectiveMaxTokens=\(String(describing: effectiveMaxTokens)))"
+        )
         let generation = orchestrator.generate(
             prompt: prompt,
             workers: workers,

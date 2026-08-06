@@ -3,7 +3,7 @@ import Foundation
 // Newline-delimited JSON messages over a persistent TCP connection.
 // Coordinator sends commands to the worker; worker sends back status replies.
 
-enum ControlCommand: Codable {
+nonisolated enum ControlCommand: Codable {
     case loadShard(LoadShardPayload)
     case ping
     case listCachedFiles(ListCachedFilesPayload)
@@ -18,6 +18,8 @@ enum ControlCommand: Codable {
         var peers: [PeerCacheEndpoint]?
         var manifest: ModelManifest? = nil
         var allowHuggingFaceFallback: Bool? = nil
+        var expertStreaming: Bool? = nil
+        var executionPlan: ExecutionPlan? = nil
     }
 
     struct ListCachedFilesPayload: Codable, Equatable {
@@ -61,7 +63,7 @@ enum ControlCommand: Codable {
     }
 }
 
-enum ControlReply: Decodable {
+nonisolated enum ControlReply: Decodable {
     case pong
     case shardLoaded(layerCount: Int, cached: Bool)
     case progress(ModelLoadProgress)

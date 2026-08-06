@@ -197,6 +197,11 @@ final class PipelineOrchestrator: ObservableObject {
             let compatibility = await ModelDistributedCompatibilityResolver.evaluate(modelID: modelID)
             plog("compatibility evaluated: canRunDistributed=\(compatibility.canRunDistributed) issue=\(compatibility.issue ?? "none")")
             if let l = compatibility.metadata?.hiddenLayers { self.layerCount = l }
+            if modelID == Qwen36ExpertLayoutAdapter.repository, workers.isEmpty {
+                throw OrchestratorError.generationError(
+                    "Qwen3.6 expert streaming requires at least one selected worker."
+                )
+            }
 
             // Local-only paths: no workers selected, or model can't run distributed.
             let goLocal = workers.isEmpty || !compatibility.canRunDistributed
@@ -218,30 +223,38 @@ final class PipelineOrchestrator: ObservableObject {
                     useTensorParallel: false,
                     supportsTensor: false
                 )
-                // Peer cache phase: pre-fill snapshot from any future peers (no-op on first run).
-                if let manifest = try? await HuggingFaceDownloader().fetchManifest(id: modelID, revision: "main") {
-                    let snapshotDir = SnapshotCache.snapshotDirectory(repo: modelID, revision: "main")
-                    phase = .syncingCache
-                    _ = try? await PeerCacheCoordinator.ensureFilesPresent(
-                        manifest: manifest,
-                        snapshotDirectory: snapshotDir,
-                        peers: [],
-                        transport: .live,
-                        huggingFaceFallback: .live(),
-                        progress: { [weak self] cacheProgress in
-                            guard cacheProgress.bytesTotal > 0 else { return }
-                            Task { @MainActor [weak self] in
-                                guard let self else { return }
-                                self.localShardProgress = ModelLoadProgress(
-                                    fraction: Double(cacheProgress.bytesCompleted) / Double(cacheProgress.bytesTotal),
-                                    completedBytes: cacheProgress.bytesCompleted,
-                                    totalBytes: cacheProgress.bytesTotal
-                                )
-                                self.recordLoadProgress(self.localShardProgress.fraction)
-                                self.updateShardLoadProgress()
+                // Peer cache phase: only when the snapshot is incomplete. Warm
+                // runs (same model already on disk, or already loaded in RAM)
+                // skip Hugging Face / peer sync entirely.
+                let localRevision = "main"
+                let localAlreadyLoaded = runtime.isModelLoaded(modelID: modelID, shard: shard)
+                if !localAlreadyLoaded, !SnapshotCache.hasCompleteSnapshot(repo: modelID, revision: localRevision) {
+                    if let manifest = try? await modelManifestForCacheFill(modelID: modelID, revision: localRevision) {
+                        let snapshotDir = SnapshotCache.snapshotDirectory(repo: modelID, revision: localRevision)
+                        phase = .syncingCache
+                        _ = try? await PeerCacheCoordinator.ensureFilesPresent(
+                            manifest: manifest,
+                            snapshotDirectory: snapshotDir,
+                            peers: [],
+                            transport: .live,
+                            huggingFaceFallback: .live(),
+                            progress: { [weak self] cacheProgress in
+                                guard cacheProgress.bytesTotal > 0 else { return }
+                                Task { @MainActor [weak self] in
+                                    guard let self else { return }
+                                    self.localShardProgress = ModelLoadProgress(
+                                        fraction: Double(cacheProgress.bytesCompleted) / Double(cacheProgress.bytesTotal),
+                                        completedBytes: cacheProgress.bytesCompleted,
+                                        totalBytes: cacheProgress.bytesTotal
+                                    )
+                                    self.recordLoadProgress(self.localShardProgress.fraction)
+                                    self.updateShardLoadProgress()
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
+                } else {
+                    plog("skipping cache sync (loaded=\(localAlreadyLoaded) diskComplete=\(SnapshotCache.hasCompleteSnapshot(repo: modelID, revision: localRevision)))")
                 }
                 phase = .loadingShard
                 resetShardLoadProgress()
@@ -289,6 +302,7 @@ final class PipelineOrchestrator: ObservableObject {
             loadStatusText = "Planning shards"
             let L = compatibility.metadata?.hiddenLayers ?? layerCount
             let stages = N + 1
+            let usesStreamingExperts = modelID == Qwen36ExpertLayoutAdapter.repository
             let planningSpan = BenchmarkSpan(
                 recorder: benchmarkRecorder,
                 sessionID: SessionID("orchestrator"),
@@ -302,8 +316,30 @@ final class PipelineOrchestrator: ObservableObject {
                 ]
             )
             await planningSpan.start()
-            let memoryWeights = [local.usableMemoryBytes] + workers.map(\.usableMemoryBytes)
-            let boundaries = memoryWeightedBoundaries(layerCount: L, memoryWeights: memoryWeights)
+            let streamingPreflight: Qwen36StreamingPreflight?
+            let boundaries: [Int]
+            if usesStreamingExperts {
+                let preflight = try await Qwen36StreamingCoordinator().preflight(
+                    devices: [local] + workers,
+                    peers: workers.map(\.peerCacheEndpoint)
+                )
+                guard preflight.executionPlan.shards.count == stages else {
+                    throw OrchestratorError.generationError(
+                        "The selected devices cannot satisfy Qwen3.6 storage and memory requirements."
+                    )
+                }
+                streamingPreflight = preflight
+                boundaries = [0] + preflight.executionPlan.shards.map {
+                    $0.layers.endExclusive
+                }
+            } else {
+                streamingPreflight = nil
+                let memoryWeights = [local.usableMemoryBytes] + workers.map(\.usableMemoryBytes)
+                boundaries = memoryWeightedBoundaries(
+                    layerCount: L,
+                    memoryWeights: memoryWeights
+                )
+            }
             let boundaryDesc = zip([local] + workers, zip(boundaries, boundaries.dropFirst()))
                 .map { device, range in "\(device.displayName) [\(range.0)..\(range.1))" }
                 .joined(separator: ", ")
@@ -331,48 +367,105 @@ final class PipelineOrchestrator: ObservableObject {
             let coordinatorEndpoint = local.peerCacheEndpoint
             let allWorkerEndpoints = workers.map(\.peerCacheEndpoint)
             plog("fetching manifest")
-            let manifest = try await modelManifestForCacheFill(modelID: modelID, revision: "main")
-            plog("manifest acquired files=\(manifest.files.count)")
-            let snapshotDir = SnapshotCache.snapshotDirectory(repo: modelID, revision: "main")
+            let revision = usesStreamingExperts
+                ? Qwen36ExpertLayoutAdapter.revision
+                : "main"
+            let manifest: ModelManifest?
 
-            // Seed the coordinator cache before worker loads. If none of the selected
-            // devices has this model yet, this is the only Hugging Face download; workers
-            // are then forced to fetch the resolved snapshot from peers.
-            phase = .syncingCache
-            plog("PeerCacheCoordinator.ensureFilesPresent START (peers=\(allWorkerEndpoints.count))")
-            let peerCacheReport = try await PeerCacheCoordinator.ensureFilesPresent(
-                manifest: manifest,
-                snapshotDirectory: snapshotDir,
-                peers: allWorkerEndpoints,
-                transport: .live,
-                huggingFaceFallback: .live(),
-                progress: { [weak self] cacheProgress in
-                    guard cacheProgress.bytesTotal > 0 else { return }
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.localShardProgress = ModelLoadProgress(
-                            fraction: Double(cacheProgress.bytesCompleted) / Double(cacheProgress.bytesTotal),
-                            completedBytes: cacheProgress.bytesCompleted,
-                            totalBytes: cacheProgress.bytesTotal
-                        )
-                        self.recordLoadProgress(self.localShardProgress.fraction)
-                        self.updateShardLoadProgress()
+            // Seed the coordinator cache before worker loads — but only when the
+            // local snapshot is incomplete / not already loaded. Warm runs reuse
+            // the on-disk expected manifest and skip Hugging Face entirely.
+            let diskComplete = SnapshotCache.hasCompleteSnapshot(repo: modelID, revision: revision)
+            if let streamingPreflight {
+                if localShardWasCached {
+                    manifest = nil
+                    plog("skipping streaming cache prepare — local shard already loaded")
+                } else {
+                    phase = .syncingCache
+                    manifest = nil
+                    let localPlan = streamingPreflight.executionPlan.shards[0]
+                    try await Qwen36StreamingCoordinator().prepare(
+                        preflight: streamingPreflight,
+                        shard: localPlan,
+                        peers: allWorkerEndpoints
+                    ) { [weak self] preparationProgress in
+                        guard preparationProgress.totalBytes > 0 else { return }
+                        Task { @MainActor [weak self] in
+                            guard let self else { return }
+                            self.localShardProgress = ModelLoadProgress(
+                                fraction: Double(preparationProgress.completedBytes)
+                                    / Double(preparationProgress.totalBytes),
+                                completedBytes: Int64(preparationProgress.completedBytes),
+                                totalBytes: Int64(preparationProgress.totalBytes)
+                            )
+                            self.loadDetailText = preparationProgress.currentFile
+                            self.recordLoadProgress(self.localShardProgress.fraction)
+                            self.updateShardLoadProgress()
+                        }
                     }
+                    statusNote = "Qwen3.6 expert ranges are staged locally."
                 }
-            )
-            plog("PeerCacheCoordinator.ensureFilesPresent DONE fromPeers=\(peerCacheReport.fromPeers.count) fromHF=\(peerCacheReport.fromHuggingFace.count)")
-            if !peerCacheReport.fromPeers.isEmpty {
-                let names = Set(peerCacheReport.fromPeers.values).sorted().joined(separator: ", ")
-                statusNote = "Got files from \(names)"
-            } else if !peerCacheReport.fromHuggingFace.isEmpty {
-                statusNote = "Downloaded model on this device; workers will fetch it peer-to-peer."
+            } else if localShardWasCached || diskComplete {
+                // Still hand workers a manifest when available so they can peer-fill
+                // without each hitting Hugging Face, but skip local sync work.
+                let warm = SnapshotCache.loadExpectedManifest(repo: modelID, revision: revision)
+                    ?? SnapshotCache.presentManifest(repo: modelID, revision: revision)
+                manifest = warm.isEmpty ? nil : warm
+                plog("skipping cache sync (loaded=\(localShardWasCached) diskComplete=\(diskComplete)) files=\(manifest?.files.count ?? 0)")
+            } else {
+                phase = .syncingCache
+                let fullManifest = try await modelManifestForCacheFill(
+                    modelID: modelID,
+                    revision: revision
+                )
+                manifest = fullManifest
+                plog("manifest acquired files=\(fullManifest.files.count)")
+                let snapshotDir = SnapshotCache.snapshotDirectory(
+                    repo: modelID,
+                    revision: revision
+                )
+                plog("PeerCacheCoordinator.ensureFilesPresent START (peers=\(allWorkerEndpoints.count))")
+                let peerCacheReport = try await PeerCacheCoordinator.ensureFilesPresent(
+                    manifest: fullManifest,
+                    snapshotDirectory: snapshotDir,
+                    peers: allWorkerEndpoints,
+                    transport: .live,
+                    huggingFaceFallback: .live(),
+                    progress: { [weak self] cacheProgress in
+                        guard cacheProgress.bytesTotal > 0 else { return }
+                        Task { @MainActor [weak self] in
+                            guard let self else { return }
+                            self.localShardProgress = ModelLoadProgress(
+                                fraction: Double(cacheProgress.bytesCompleted) / Double(cacheProgress.bytesTotal),
+                                completedBytes: cacheProgress.bytesCompleted,
+                                totalBytes: cacheProgress.bytesTotal
+                            )
+                            self.recordLoadProgress(self.localShardProgress.fraction)
+                            self.updateShardLoadProgress()
+                        }
+                    }
+                )
+                plog("PeerCacheCoordinator.ensureFilesPresent DONE fromPeers=\(peerCacheReport.fromPeers.count) fromHF=\(peerCacheReport.fromHuggingFace.count)")
+                if !peerCacheReport.fromPeers.isEmpty {
+                    let names = Set(peerCacheReport.fromPeers.values).sorted().joined(separator: ", ")
+                    statusNote = "Got files from \(names)"
+                } else if !peerCacheReport.fromHuggingFace.isEmpty {
+                    statusNote = "Downloaded model on this device; workers will fetch it peer-to-peer."
+                }
             }
 
             phase = .loadingShard
             resetShardLoadProgress()
             workerShardProgresses = Array(repeating: .zero, count: N)
             plog("runtime.loadModel START [\(localShardMeta.startLayer)..\(localShardMeta.endLayer))")
-            try await runtime.loadModel(modelID: modelID, shard: localShardMeta) { [weak self] progress in
+            try await runtime.loadModel(
+                modelID: modelID,
+                shard: localShardMeta,
+                revision: revision,
+                memoryLimitBytes: usesStreamingExperts ? local.usableMemoryBytes : nil,
+                expertCacheBudgetBytes:
+                    streamingPreflight?.executionPlan.shards[0].expertCacheBudgetBytes
+            ) { [weak self] progress in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.localShardProgress = progress
@@ -418,10 +511,12 @@ final class PipelineOrchestrator: ObservableObject {
                                     layerEnd: layerEnd,
                                     rank: rank,
                                     worldSize: stages,
-                                    revision: "main",
+                                    revision: revision,
                                     peers: workerPeers,
                                     manifest: manifest,
-                                    allowHuggingFaceFallback: false
+                                    allowHuggingFaceFallback: usesStreamingExperts,
+                                    expertStreaming: usesStreamingExperts,
+                                    executionPlan: streamingPreflight?.executionPlan
                                 )) { progress in
                                     beat()
                                     Task { @MainActor [weak self] in
@@ -774,10 +869,27 @@ private func withStallTimeout<T: Sendable>(
 }
 
 private func modelManifestForCacheFill(modelID: String, revision: String) async throws -> ModelManifest {
+    // Prefer a previously persisted expected manifest when the snapshot is
+    // already complete — avoids a Hugging Face round-trip on every message /
+    // app launch for a model that was already downloaded.
+    if let expected = SnapshotCache.loadExpectedManifest(repo: modelID, revision: revision),
+       expected.missingFiles(in: SnapshotCache.snapshotDirectory(repo: modelID, revision: revision)).isEmpty {
+        print("[PipelineOrchestrator] using complete local expected manifest for \(modelID) (\(expected.files.count) files)")
+        return expected
+    }
+
     do {
         let full = try await HuggingFaceDownloader().fetchManifest(id: modelID, revision: revision)
-        return full.filtered(matching: ["*.safetensors", "*.json", "*.jinja"])
+        let filtered = full.filtered(matching: ["*.safetensors", "*.json", "*.jinja"])
+        if filtered.missingFiles(in: SnapshotCache.snapshotDirectory(repo: modelID, revision: revision)).isEmpty {
+            try? SnapshotCache.saveExpectedManifest(filtered)
+        }
+        return filtered
     } catch {
+        if let expected = SnapshotCache.loadExpectedManifest(repo: modelID, revision: revision) {
+            print("[PipelineOrchestrator] using local expected manifest for \(modelID) after manifest fetch failed: \(error.localizedDescription)")
+            return expected
+        }
         let cached = SnapshotCache.presentManifest(repo: modelID, revision: revision)
         if !cached.files.isEmpty {
             print("[PipelineOrchestrator] using local cached manifest for \(modelID) after manifest fetch failed: \(error.localizedDescription)")

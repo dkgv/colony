@@ -126,7 +126,31 @@ final class WorkerInferenceService: ObservableObject {
             // Peer cache phase: fill snapshot directory from peers before MLX loads the model.
             let revision = p.revision ?? "main"
             let peers = p.peers ?? []
-            if let manifest = try await loadManifest(from: p, revision: revision) {
+            if p.expertStreaming == true {
+                guard let executionPlan = p.executionPlan,
+                      let shardPlan = executionPlan.shards.first(where: { $0.rank == p.rank })
+                else {
+                    throw WorkerInferenceError.missingStreamingPlan(p.modelID)
+                }
+                status = .syncingCache
+                try await Qwen36StreamingCoordinator().prepare(
+                    executionPlan: executionPlan,
+                    shard: shardPlan,
+                    peers: peers
+                ) { [weak self] progress in
+                    guard progress.totalBytes > 0 else { return }
+                    let fraction = Double(progress.completedBytes) / Double(progress.totalBytes)
+                    Task { @MainActor [weak self] in
+                        self?.conn(conn, sendProgress: ModelLoadProgress(
+                            fraction: fraction,
+                            completedBytes: Int64(progress.completedBytes),
+                            totalBytes: Int64(progress.totalBytes)
+                        ))
+                    }
+                }
+            } else if SnapshotCache.hasCompleteSnapshot(repo: p.modelID, revision: revision) {
+                print("[WorkerInferenceService] skipping cache sync — snapshot already complete for \(p.modelID)")
+            } else if let manifest = try await loadManifest(from: p, revision: revision) {
                 let snapshotDir = SnapshotCache.snapshotDirectory(repo: p.modelID, revision: revision)
                 let fallback = p.allowHuggingFaceFallback == false
                     ? HuggingFaceFallback.peerOnly()
@@ -165,7 +189,23 @@ final class WorkerInferenceService: ObservableObject {
             shardLoadProgress = 0
             loadProgress = .zero
             print("[WorkerInferenceService] starting shard load rank=\(shard.deviceRank)/\(shard.worldSize) layers=[\(shard.startLayer)..\(shard.endLayer))")
-            try await runtime.loadModel(modelID: p.modelID, shard: shard) { [weak self] progress in
+            try await runtime.loadModel(
+                modelID: p.modelID,
+                shard: shard,
+                revision: revision,
+                memoryLimitBytes: p.executionPlan?.shards
+                    .first(where: { $0.rank == p.rank })
+                    .flatMap { plan in
+                        guard let resident = plan.residentMemoryBytes,
+                              let cache = plan.expertCacheBudgetBytes else {
+                            return nil
+                        }
+                        return resident + cache + 512 * 1024 * 1024
+                    },
+                expertCacheBudgetBytes: p.executionPlan?.shards
+                    .first(where: { $0.rank == p.rank })?
+                    .expertCacheBudgetBytes
+            ) { [weak self] progress in
                 Task { @MainActor [weak self] in
                     self?.conn(conn, sendProgress: progress)
                 }
@@ -325,6 +365,7 @@ enum WorkerInferenceError: Error, LocalizedError {
     case dataListenerBindFailed(UInt16, Error)
     case missingPeerManifest(String)
     case peerOnlyModelCacheMiss([String])
+    case missingStreamingPlan(String)
 
     var errorDescription: String? {
         switch self {
@@ -334,6 +375,8 @@ enum WorkerInferenceError: Error, LocalizedError {
             "Worker was asked to load \(modelID) from peers only, but the coordinator did not provide a model manifest."
         case .peerOnlyModelCacheMiss(let names):
             "Model files were not available from peers: \(names.joined(separator: ", "))"
+        case .missingStreamingPlan(let modelID):
+            "Worker was asked to stream experts for \(modelID) without a pinned execution plan."
         }
     }
 }
