@@ -57,6 +57,44 @@ struct PeerFileTransportTests {
         #expect(result.totalSize == Int64(payload.count))
         let written = try Data(contentsOf: destination)
         #expect(written == payload[1000..<1500])
+        #expect(result.sha256 == SparseRangeStore.sha256(Data(payload[1000..<1500])))
+    }
+
+    @Test func writesByteRangeAtOriginalOffsetInSparseDestination() async throws {
+        let scenario = try await Scenario.start()
+        defer { scenario.tearDown() }
+
+        let payload = Data((0..<4096).map { UInt8($0 & 0xFF) })
+        try await scenario.writeSnapshotFile(name: "model.safetensors", bytes: payload)
+
+        let destination = scenario.tempDirectory.appendingPathComponent("sparse.bin")
+        let result = try await PeerFileClient.fetch(
+            host: "127.0.0.1",
+            port: scenario.serverPort,
+            request: PeerFileRequest(
+                repo: scenario.repo,
+                revision: scenario.revision,
+                name: "model.safetensors",
+                offset: 1000,
+                length: 500
+            ),
+            destination: destination,
+            destinationOffset: 1000,
+            destinationLogicalSize: Int64(payload.count)
+        )
+
+        #expect(result.bytesWritten == 500)
+        let handle = try FileHandle(forReadingFrom: destination)
+        try handle.seek(toOffset: 1000)
+        let written = try handle.read(upToCount: 500)
+        try handle.close()
+        #expect(written == Data(payload[1000..<1500]))
+        #expect(fileSize(destination) == Int64(payload.count))
+    }
+
+    private func fileSize(_ url: URL) -> Int64 {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     @Test func returnsNotFoundForMissingFile() async throws {
@@ -72,6 +110,52 @@ struct PeerFileTransportTests {
                     repo: scenario.repo,
                     revision: scenario.revision,
                     name: "missing.safetensors"
+                ),
+                destination: destination
+            )
+        }
+    }
+
+    @Test func sparsePeerServesOnlyVerifiedRanges() async throws {
+        let scenario = try await Scenario.start()
+        defer { scenario.tearDown() }
+        let store = try SparseRangeStore(
+            root: scenario.snapshotDirectory,
+            repository: scenario.repo,
+            revision: scenario.revision,
+            sourceFile: "sparse.safetensors",
+            sourceSize: 4096
+        )
+        let verified = Data(repeating: 0xCC, count: 128)
+        try await store.write(verified, at: 512)
+
+        let destination = scenario.tempDirectory.appendingPathComponent("verified.bin")
+        _ = try await PeerFileClient.fetch(
+            host: "127.0.0.1",
+            port: scenario.serverPort,
+            request: PeerFileRequest(
+                repo: scenario.repo,
+                revision: scenario.revision,
+                name: "sparse.safetensors",
+                offset: 512,
+                length: 128,
+                requiresVerifiedSparseRange: true
+            ),
+            destination: destination
+        )
+        #expect(try Data(contentsOf: destination) == verified)
+
+        await #expect(throws: PeerFileError.self) {
+            _ = try await PeerFileClient.fetch(
+                host: "127.0.0.1",
+                port: scenario.serverPort,
+                request: PeerFileRequest(
+                    repo: scenario.repo,
+                    revision: scenario.revision,
+                    name: "sparse.safetensors",
+                    offset: 1024,
+                    length: 128,
+                    requiresVerifiedSparseRange: true
                 ),
                 destination: destination
             )

@@ -6,7 +6,7 @@ struct HuggingFaceDownloader: Downloader {
     private let downloadChunkSize: Int64 = 4 * 1024 * 1024
     private let maxChunkAttempts = 6
 
-    private let session: URLSession = {
+    private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.allowsExpensiveNetworkAccess = true
         configuration.allowsConstrainedNetworkAccess = true
@@ -14,7 +14,7 @@ struct HuggingFaceDownloader: Downloader {
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 60 * 60 * 8
-        configuration.httpMaximumConnectionsPerHost = 2
+        configuration.httpMaximumConnectionsPerHost = 4
         return URLSession(configuration: configuration)
     }()
 
@@ -35,6 +35,40 @@ struct HuggingFaceDownloader: Downloader {
                 return ModelFileEntry(name: entry.path, size: Int64(size))
             }
         )
+    }
+
+    func fetchRange(
+        id: String,
+        revision: String,
+        path: String,
+        offset: Int64,
+        length: Int64
+    ) async throws -> Data {
+        guard let repoID = HuggingFace.Repo.ID(rawValue: id) else {
+            throw LocalHuggingFaceDownloaderError.invalidRepositoryID(id)
+        }
+        guard offset >= 0, length > 0 else {
+            throw LocalHuggingFaceDownloaderError.invalidRange(path, offset, length)
+        }
+        let (end, overflow) = offset.addingReportingOverflow(length - 1)
+        guard !overflow else {
+            throw LocalHuggingFaceDownloaderError.invalidRange(path, offset, length)
+        }
+        let data = try await downloadRangeWithRetry(
+            repo: repoID,
+            revision: revision,
+            path: path,
+            startByte: offset,
+            endByte: end
+        )
+        guard data.count == Int(length) else {
+            throw LocalHuggingFaceDownloaderError.incompleteDownload(
+                path,
+                Int64(data.count),
+                length
+            )
+        }
+        return data
     }
 
     func download(
@@ -107,6 +141,15 @@ struct HuggingFaceDownloader: Downloader {
             print("[HuggingFaceDownloader] finished \(entry.path); snapshot \(ProgressFormatting.percent(progress.fractionCompleted)) (\(ProgressFormatting.byteProgress(completed: progress.completedUnitCount, total: progress.totalUnitCount)))")
         }
 
+        let expected = ModelManifest(
+            repo: id,
+            revision: revision,
+            files: entries.compactMap { entry in
+                guard let size = entry.size, size > 0 else { return nil }
+                return ModelFileEntry(name: entry.path, size: Int64(size))
+            }
+        )
+        try? SnapshotCache.saveExpectedManifest(expected)
         print("[HuggingFaceDownloader] finished snapshot \(id): \(directory.path)")
         return directory
     }
@@ -129,7 +172,7 @@ struct HuggingFaceDownloader: Downloader {
         request.setValue("Colony/1.0", forHTTPHeaderField: "User-Agent")
         applyBearerToken(to: &request)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await Self.session.data(for: request)
         try validateHTTPResponse(response, data: data, context: "list files")
         let allEntries = try JSONDecoder().decode([HubTreeEntry].self, from: data)
         let entries = allEntries
@@ -276,7 +319,7 @@ struct HuggingFaceDownloader: Downloader {
         request.setValue("bytes=\(startByte)-\(endByte)", forHTTPHeaderField: "Range")
         applyBearerToken(to: &request)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await Self.session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw LocalHuggingFaceDownloaderError.invalidResponse("download \(path)")
         }
@@ -364,7 +407,7 @@ nonisolated private func fileSizeIfExists(at url: URL) -> Int64 {
     return Int64(fileSize)
 }
 
-final class ProgressReporter: @unchecked Sendable {
+nonisolated final class ProgressReporter: @unchecked Sendable {
     private let lock = NSLock()
     private nonisolated(unsafe) var lastCompletedUnitCount: Int64 = -1
     private nonisolated(unsafe) var lastReportTime = Date.distantPast
@@ -394,7 +437,7 @@ final class ProgressReporter: @unchecked Sendable {
     }
 }
 
-private final class DownloadProgressSession: @unchecked Sendable {
+private nonisolated final class DownloadProgressSession: @unchecked Sendable {
     private let lock = NSLock()
     private nonisolated(unsafe) var receivedBytes: Int64 = 0
 
@@ -419,6 +462,7 @@ private enum LocalHuggingFaceDownloaderError: LocalizedError {
     case incompleteDownload(String, Int64, Int64)
     case noMatchingFiles(String, [String])
     case emptyRange(String, Int64, Int64)
+    case invalidRange(String, Int64, Int64)
 
     var errorDescription: String? {
         switch self {
@@ -434,6 +478,8 @@ private enum LocalHuggingFaceDownloaderError: LocalizedError {
             "No files in \(id) matched patterns \(patterns)"
         case .emptyRange(let path, let startByte, let endByte):
             "Empty response for \(path) bytes \(startByte)-\(endByte)"
+        case .invalidRange(let path, let offset, let length):
+            "Invalid range for \(path): offset \(offset), length \(length)"
         }
     }
 }

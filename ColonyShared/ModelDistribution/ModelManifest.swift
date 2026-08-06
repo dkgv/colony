@@ -3,7 +3,7 @@ import Foundation
 // Identifies a single file inside a model snapshot by its path relative to the
 // snapshot directory, alongside the expected byte size used for cache hit
 // detection and transfer validation.
-struct ModelFileEntry: Codable, Equatable, Hashable, Sendable {
+nonisolated struct ModelFileEntry: Codable, Equatable, Hashable, Sendable {
     let name: String
     let size: Int64
 }
@@ -16,7 +16,7 @@ struct ModelFileEntry: Codable, Equatable, Hashable, Sendable {
 // The manifest is intentionally model-agnostic — it does not parse safetensors
 // indices or interpret tensor names. Cache hit detection is by filename and
 // byte count, which matches the existing HuggingFaceDownloader behavior.
-struct ModelManifest: Codable, Equatable, Sendable {
+nonisolated struct ModelManifest: Codable, Equatable, Sendable {
     let repo: String
     let revision: String
     let files: [ModelFileEntry]

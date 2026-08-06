@@ -3,7 +3,7 @@ import Foundation
 // Endpoint of a peer that can serve cached model files. Carries both the
 // control port (for `listCachedFiles`) and the file-transfer port. Peers are
 // symmetric — every device on the LAN can advertise these.
-struct PeerCacheEndpoint: Codable, Sendable, Hashable {
+nonisolated struct PeerCacheEndpoint: Codable, Sendable, Hashable {
     var host: String
     var controlPort: UInt16
     var fileServerPort: UInt16
@@ -99,6 +99,7 @@ enum PeerCacheCoordinator {
 
         let missing = manifest.missingFiles(in: snapshotDirectory)
         if missing.isEmpty {
+            try? SnapshotCache.saveExpectedManifest(manifest, in: snapshotDirectory)
             progress(PeerCacheProgress(bytesCompleted: 0, bytesTotal: 0))
             return report
         }
@@ -183,6 +184,7 @@ enum PeerCacheCoordinator {
             throw PeerCacheError.unresolvedFiles(stillMissing.map(\.name))
         }
 
+        try? SnapshotCache.saveExpectedManifest(manifest, in: snapshotDirectory)
         return report
     }
 

@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import CryptoKit
 
 // Pulls a single file from a peer's PeerFileServer over a fresh TCP connection.
 // Writes the received bytes directly to `destination`, reports progress in
@@ -8,11 +9,12 @@ import Network
 // Each fetch opens a dedicated connection: simple, lets us run several fetches
 // in parallel against the same peer, and matches the one-request-per-connection
 // server contract.
-enum PeerFileClient {
+nonisolated enum PeerFileClient {
 
     struct FetchResult: Equatable {
         var bytesWritten: Int64
         var totalSize: Int64
+        var sha256: String?
     }
 
     static func fetch(
@@ -20,6 +22,8 @@ enum PeerFileClient {
         port: UInt16,
         request: PeerFileRequest,
         destination: URL,
+        destinationOffset: Int64? = nil,
+        destinationLogicalSize: Int64? = nil,
         progress: ((Int64) -> Void)? = nil,
         queue: DispatchQueue = DispatchQueue(label: "colony.peerfile.client", qos: .userInitiated)
     ) async throws -> FetchResult {
@@ -50,71 +54,106 @@ enum PeerFileClient {
             withIntermediateDirectories: true
         )
         let existingBytes = fileSizeIfExists(at: destination)
-        let shouldAppend = request.offset > 0 && existingBytes == request.offset
-        if !shouldAppend {
+        let shouldAppend = destinationOffset == nil
+            && request.offset > 0
+            && existingBytes == request.offset
+        let preserveExisting = destinationOffset != nil || shouldAppend
+        if !preserveExisting {
+            FileManager.default.createFile(atPath: destination.path, contents: nil)
+        } else if !FileManager.default.fileExists(atPath: destination.path) {
             FileManager.default.createFile(atPath: destination.path, contents: nil)
         }
         let handle = try FileHandle(forWritingTo: destination)
         defer { try? handle.close() }
-        if shouldAppend {
-            try handle.seekToEnd()
+        if let destinationLogicalSize {
+            guard destinationLogicalSize >= 0 else {
+                throw PeerFileError.ioError("Destination logical size cannot be negative")
+            }
+            try handle.truncate(atOffset: UInt64(destinationLogicalSize))
         }
+        let writeOffset = destinationOffset ?? (shouldAppend ? request.offset : 0)
+        guard writeOffset >= 0 else {
+            throw PeerFileError.ioError("Destination offset cannot be negative")
+        }
+        try handle.seek(toOffset: UInt64(writeOffset))
 
-        var received: Int64 = shouldAppend ? request.offset : 0
-        let targetReceived = received + header.length
+        var payloadReceived: Int64 = 0
+        let progressBase = shouldAppend ? request.offset : 0
+        var hasher = SHA256()
         if shouldAppend {
-            progress?(received)
+            progress?(progressBase)
         }
         if !buffer.isEmpty {
             let chunk = buffer.prefix(Int(min(Int64(buffer.count), header.length)))
             try handle.write(contentsOf: chunk)
-            received += Int64(chunk.count)
-            progress?(received)
+            hasher.update(data: chunk)
+            payloadReceived += Int64(chunk.count)
+            progress?(progressBase + payloadReceived)
         }
 
-        while received < targetReceived {
+        while payloadReceived < header.length {
             guard let data = try await receive(connection: connection) else {
-                throw PeerFileError.truncated(expected: targetReceived, received: received)
+                throw PeerFileError.truncated(
+                    expected: header.length,
+                    received: payloadReceived
+                )
             }
-            try handle.write(contentsOf: data)
-            received += Int64(data.count)
-            progress?(received)
+            let remaining = header.length - payloadReceived
+            let chunk = data.prefix(Int(min(Int64(data.count), remaining)))
+            try handle.write(contentsOf: chunk)
+            hasher.update(data: chunk)
+            payloadReceived += Int64(chunk.count)
+            progress?(progressBase + payloadReceived)
         }
 
-        if received != targetReceived {
-            throw PeerFileError.truncated(expected: targetReceived, received: received)
+        if payloadReceived != header.length {
+            throw PeerFileError.truncated(expected: header.length, received: payloadReceived)
+        }
+        try handle.synchronize()
+
+        let actualChecksum = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        if let expectedChecksum = header.sha256,
+           expectedChecksum.caseInsensitiveCompare(actualChecksum) != .orderedSame {
+            throw PeerFileError.checksumMismatch(
+                expected: expectedChecksum,
+                actual: actualChecksum
+            )
         }
 
-        return FetchResult(bytesWritten: received, totalSize: header.totalSize)
+        return FetchResult(
+            bytesWritten: progressBase + payloadReceived,
+            totalSize: header.totalSize,
+            sha256: actualChecksum
+        )
     }
 
     // MARK: - Connection helpers
 
     private static func connect(_ connection: NWConnection, queue: DispatchQueue) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            actor ResumeOnce {
-                private var didResume = false
-                func tryResume(_ block: () -> Void) {
-                    guard !didResume else { return }
-                    didResume = true
-                    block()
-                }
-            }
-            let resumeOnce = ResumeOnce()
+            let gate = PeerConnectionGate()
 
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    Task { await resumeOnce.tryResume { continuation.resume() } }
+                    gate.resumeOnce { continuation.resume() }
                 case .failed(let error):
-                    Task { await resumeOnce.tryResume { continuation.resume(throwing: error) } }
+                    gate.resumeOnce { continuation.resume(throwing: error) }
                 case .cancelled:
-                    Task { await resumeOnce.tryResume { continuation.resume(throwing: PeerFileError.connectionFailed) } }
+                    gate.resumeOnce {
+                        continuation.resume(throwing: PeerFileError.connectionFailed)
+                    }
                 default:
                     break
                 }
             }
             connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + 5) {
+                gate.resumeOnce {
+                    connection.cancel()
+                    continuation.resume(throwing: PeerFileError.connectionFailed)
+                }
+            }
         }
     }
 
@@ -171,7 +210,23 @@ enum PeerFileClient {
     }
 }
 
-private func fileSizeIfExists(at url: URL) -> Int64 {
+nonisolated private final class PeerConnectionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var resumed = false
+
+    nonisolated func resumeOnce(_ body: () -> Void) {
+        lock.lock()
+        guard !resumed else {
+            lock.unlock()
+            return
+        }
+        resumed = true
+        lock.unlock()
+        body()
+    }
+}
+
+nonisolated private func fileSizeIfExists(at url: URL) -> Int64 {
     guard let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
           let fileSize = values.fileSize
     else {

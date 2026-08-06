@@ -32,6 +32,13 @@ struct PeerCacheCoordinatorTests {
         #expect(report.skippedAlreadyCached.sorted() == ["config.json", "model.safetensors"])
         #expect(report.fromPeers.isEmpty)
         #expect(report.fromHuggingFace.isEmpty)
+        #expect(
+            SnapshotCache.hasCompleteSnapshot(
+                in: scenario.snapshotDirectory,
+                repo: "owner/model",
+                revision: "main"
+            )
+        )
     }
 
     @Test func pullsMissingFilesFromPeerWhenAvailable() async throws {
